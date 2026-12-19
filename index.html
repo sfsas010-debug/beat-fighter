@@ -17,7 +17,7 @@
 <style>
 :root{--bg:#07060f;--ink:#eef0ff;--mut:#9a9cc0;--cy:#22e4ff;--mg:#ff2e88;--yl:#ffe14d;--pn:rgba(18,16,38,.94)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}
 body{background:radial-gradient(ellipse at 50% 120%,#2a0f4a 0,#07060f 60%);color:var(--ink);font:15px/1.5 'Noto Sans KR',system-ui,sans-serif;overflow:hidden}
 #ybg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:.3}
 #ybg iframe{position:absolute;left:50%;top:50%;width:640px;height:360px;transform:translate(-50%,-50%) scale(var(--s,2));border:0}
@@ -334,6 +334,7 @@ async function start(rec){
   // 휴대폰(특히 아이폰)은 영상을 직접 한 번 눌러야 재생되는 경우가 있음
   setTimeout(()=>{if((S.state==='play'||S.state==='rec')&&ytState!==1&&ytState!==3){$('#ybg').classList.add('tap');$('#taphint').classList.add('on')}},1800);
   S.state=rec?'rec':'play';resize();$('#hud').classList.add('on');
+  if(!(history.state&&history.state.bf))history.pushState({bf:1},'');
 }
 $('#start').onclick=()=>start(false);
 $('#recb').onclick=()=>start(true);
@@ -460,11 +461,14 @@ addEventListener('keydown',e=>{
 });
 /* touch / mouse: tap the lanes (lower 60% of the screen); sliding a finger moves to the next lane */
 const ptr=new Map();
-const laneAt=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*dpr,y=(e.clientY-r.top)*dpr;if(y<cv.height*.4)return -1;for(let i=0;i<L.length;i++)if(x>=L[i].x&&x<L[i].x+L[i].w)return i;return -1};
+const laneAt=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*dpr,y=(e.clientY-r.top)*dpr;if(y<cv.height*.4)return -1;if(x<L[0].x)return 0;for(let i=0;i<L.length;i++)if(x<L[i].x+L[i].w)return i;return L.length-1};
 cv.addEventListener('pointerdown',e=>{if(S.state!=='play'&&S.state!=='rec')return;const l=laneAt(e);if(l<0)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}ptr.set(e.pointerId,l);press(l)});
 cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId),l=laneAt(e);if(l>=0&&l!==o){release(o);ptr.set(e.pointerId,l);press(l)}});
 const pend_=e=>{if(!ptr.has(e.pointerId))return;const l=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(S.state==='play'||S.state==='rec')release(l)};
 cv.addEventListener('pointerup',pend_);cv.addEventListener('pointercancel',pend_);
+const playing=()=>S.state==='play'||S.state==='rec'||S.state==='pause';
+['touchstart','touchmove'].forEach(k=>cv.addEventListener(k,e=>{if(playing()&&e.cancelable)e.preventDefault()},{passive:false}));
+addEventListener('popstate',()=>{if(playing()){if(S.state!=='pause')pause();history.pushState({bf:1},'')}});
 addEventListener('keyup',e=>{if(S.state==='play'||S.state==='rec'){const l=laneOf(e.code);if(l>=0){e.preventDefault();release(l)}}});
 addEventListener('blur',()=>{if(S.state==='play'||S.state==='rec')S.down.forEach((d,l)=>d&&release(l))});
 
@@ -473,7 +477,7 @@ function resize(){
   dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
   document.documentElement.style.setProperty('--s',Math.max(innerWidth/640,innerHeight/360));
   const nl=NL(),span=nl;
-  const u=TOUCH?Math.min(150*dpr,cv.width*.97/span):Math.min(84*dpr,cv.width*.92/span),tw=u*span;
+  const u=TOUCH?Math.min(150*dpr,(cv.width-2*Math.max(30*dpr,cv.width*.06))/span):Math.min(84*dpr,cv.width*.92/span),tw=u*span;
   let x=(cv.width-tw)/2;
   L=[];for(let i=0;i<nl;i++){L.push({x,w:u,c:laneColor(i)});x+=u}
   judgeY=cv.height-(KH+60)*dpr;
