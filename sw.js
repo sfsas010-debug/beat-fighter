@@ -1,5 +1,5 @@
 // Network first, so updates show at once; cache only as an offline fallback for the page shell.
-const C='neonlane-v1';
+const C='beatfighter-v1';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
