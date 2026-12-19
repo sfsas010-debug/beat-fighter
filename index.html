@@ -495,14 +495,14 @@ function resize(){
   dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
   document.documentElement.style.setProperty('--s',Math.max(innerWidth/640,innerHeight/360));
   const nl=NL(),span=nl,land=cv.width>cv.height*1.15,gut=Math.max(30*dpr,cv.width*.06),td=S.view==='3d';
-  KH=TOUCH?(land?64:(td?110:130)):58;
+  KH=TOUCH?(land?46:(td?110:130)):58;
   let u;
   if(td)u=(TOUCH?Math.min(cv.width-2*gut,land?cv.width*.66:cv.width):Math.min(nl*170*dpr,cv.width*.62))/span;
   else u=TOUCH?Math.min(150*dpr,(cv.width-2*gut)/span):Math.min(84*dpr,cv.width*.92/span);
   const tw=u*span;let x=(cv.width-tw)/2;
   L=[];for(let i=0;i<nl;i++){L.push({x,w:u,c:laneColor(i)});x+=u}
-  judgeY=cv.height-(KH+(TOUCH&&land?26:60))*dpr;
-  G3={hy:cv.height*(land?.05:.08),bw:tw,tw:tw*.17};
+  judgeY=cv.height-(KH+(TOUCH&&land?18:60))*dpr;
+  G3={hy:cv.height*(land?0:.08),bw:tw,tw:tw*(land?.24:.17)};
 }
 addEventListener('resize',resize);resize();
 
