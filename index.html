@@ -25,6 +25,8 @@ body{background:radial-gradient(ellipse at 50% 120%,#2a0f4a 0,#07060f 60%);color
 #ybg.tap{pointer-events:auto;opacity:1!important;z-index:5}
 #taphint{position:fixed;z-index:6;left:50%;bottom:24px;transform:translateX(-50%);background:var(--yl);color:#07060f;font-weight:700;padding:10px 18px;border-radius:999px;display:none;pointer-events:none}
 #taphint.on{display:block}
+#adhint{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--pn);border:1px solid var(--yl);color:var(--yl);font-weight:700;padding:12px 20px;border-radius:999px;display:none;pointer-events:none;text-align:center}
+#adhint.on{display:block}
 #panel{position:fixed;z-index:3;left:16px;top:16px;bottom:16px;width:min(380px,calc(100vw - 32px));overflow-y:auto;background:var(--pn);border:1px solid #2c2960;border-radius:16px;padding:20px 20px 24px;box-shadow:0 20px 60px #0008}
 h1{font:900 28px/1.05 Orbitron,sans-serif;margin:0 0 4px;background:linear-gradient(90deg,var(--cy),var(--mg));-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--mut);margin:0 0 16px;font-size:13px}
@@ -69,13 +71,15 @@ kbd{background:#25224f;border-radius:5px;padding:1px 6px;font-family:Orbitron,sa
 <div id="ybg"><div id="yt"></div></div>
 <canvas id="cv"></canvas>
 <div id="taphint">영상을 한 번 터치하면 시작돼요</div>
+<div id="adhint">광고 재생 중 · 끝나면 이어서 시작해요</div>
 
 <aside id="panel">
   <h1>BEAT FIGHTER</h1>
   <p class="sub">유튜브 링크를 넣고 건반을 두드리는 리듬게임</p>
 
   <label for="url">유튜브 링크</label>
-  <div class="row"><input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"><button id="load" style="flex:none">불러오기</button></div>
+  <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+  <div class="row" style="margin-top:8px"><button id="paste" type="button" hidden>붙여넣기</button><button id="load">불러오기</button></div>
   <div id="info"></div>
   <div class="row">
     <button id="start" class="go" style="margin-top:6px">▶ START</button>
@@ -219,17 +223,27 @@ async function load(){
 }
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 $('#load').onclick=load;
+// 붙여넣기: browsers (iPhone too) only hand over the clipboard after a tap, so this is a button, not automatic
+if(navigator.clipboard&&navigator.clipboard.readText){const pb=$('#paste');pb.hidden=false;
+  pb.onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){msg('붙여넣기가 막혀 있어요. 입력칸을 길게 눌러 붙여넣어 주세요.');return}
+    if(!vid(t)){msg('복사된 유튜브 링크가 없어요. 유튜브에서 공유 → 링크 복사를 먼저 해 주세요.');return}
+    $('#url').value=t.trim();load()}}
 mkPlayer(vid($('#url').value));
 let lt=0;$('#url').addEventListener('input',()=>{clearTimeout(lt);lt=setTimeout(()=>{const id=vid($('#url').value);if(id&&id!==vidId)load()},400)});
 
 /* ---------- clock ---------- */
-let cb=0,ca=0,lastY=-1;
+// yAt: when the video's own time last moved. If YouTube says "playing" but the time stands still
+// (an ad before or inside the song), the game clock stops too, so no notes run ahead of the music.
+let cb=0,ca=0,lastY=-1,yAt=0;S.stall=0;
 function now(){
   if(!player||!player.getCurrentTime)return 0;
   const y=player.getCurrentTime(),n=performance.now();
-  if(ytState!==1){cb=y;ca=n;lastY=y}
-  else if(y!==lastY){lastY=y;const est=cb+(n-ca)/1000;if(Math.abs(est-y)>.04){cb=y;ca=n}}
-  return (ytState===1?cb+(n-ca)/1000:y)-S.judge/1000;
+  if(ytState!==1){cb=y;ca=n;lastY=y;yAt=n}
+  else if(y!==lastY){lastY=y;yAt=n;const est=cb+(n-ca)/1000;if(Math.abs(est-y)>.04){cb=y;ca=n}}
+  let t=ytState===1?cb+(n-ca)/1000:y;
+  S.stall=ytState===1?n-yAt:0;
+  if(S.stall>600)t=Math.min(t,y+.6);
+  return t-S.judge/1000;
 }
 
 /* ---------- tap tempo ---------- */
@@ -354,7 +368,7 @@ $('#hpause').onclick=nofocus(()=>S.state==='pause'?resume():pause());
 $('#hstop').onclick=nofocus(stop);
 $('#resume').onclick=nofocus(resume);
 $('#quit').onclick=nofocus(stop);
-function toSetup(){S.state='setup';$('#hud').classList.remove('on');$('#ybg').classList.remove('tap');$('#taphint').classList.remove('on');player&&player.pauseVideo();$('#result').classList.remove('on');$('#pause').classList.remove('on');$('#panel').style.display='';$('#ybg').style.opacity=.3;$('#prev').textContent='▶ 미리듣기';refreshSrc()}
+function toSetup(){S.state='setup';adh.classList.remove('on');$('#hud').classList.remove('on');$('#ybg').classList.remove('tap');$('#taphint').classList.remove('on');player&&player.pauseVideo();$('#result').classList.remove('on');$('#pause').classList.remove('on');$('#panel').style.display='';$('#ybg').style.opacity=.3;$('#prev').textContent='▶ 미리듣기';refreshSrc()}
 
 function finish(){
   const wasRec=S.state==='rec'||(S.state==='pause'&&S.ps==='rec');
@@ -495,11 +509,13 @@ addEventListener('resize',resize);resize();
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h);cx.fill()}
 const JC={P:['PERFECT','#ffe14d'],G:['GREAT','#22e4ff'],D:['GOOD','#7dff9a'],B:['BAD','#ff9b4d'],M:['MISS','#ff2e88']};
 
+const adh=$('#adhint');
 function draw(){
   requestAnimationFrame(draw);
   const Wd=cv.width,H=cv.height;cx.clearRect(0,0,Wd,H);
   if(S.state==='setup'){drawIdle();return}
   const t=now();if(S.state==='play')tick(t);
+  adh.classList.toggle('on',S.stall>1500&&(S.state==='play'||S.state==='rec'));
   const x0=L[0].x,x1=L[L.length-1].x+L[L.length-1].w,sp=S.hs*170*dpr,pn=performance.now();
   if(S.view==='3d')draw3d(t,pn);else{
   // field
