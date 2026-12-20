@@ -493,6 +493,10 @@ addEventListener('keyup',e=>{if(S.state==='play'||S.state==='rec'){const l=laneO
 addEventListener('blur',()=>{if(S.state==='play'||S.state==='rec')S.down.forEach((d,l)=>d&&release(l))});
 
 /* ---------- render ---------- */
+// iPhone home-indicator strip at the bottom (about 21pt in landscape): iOS keeps touches there for its own
+// swipe-home gesture, so the hit pads sit above it. Read from CSS env(), 0 on screens without one.
+const sbp=document.createElement('div');sbp.style.cssText='position:fixed;bottom:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';document.body.append(sbp);
+const safeB=()=>parseFloat(getComputedStyle(sbp).paddingBottom)||0;
 function resize(){
   dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
   document.documentElement.style.setProperty('--s',Math.max(innerWidth/640,innerHeight/360));
@@ -503,7 +507,7 @@ function resize(){
   else u=TOUCH?Math.min(150*dpr,(cv.width-2*gut)/span):Math.min(84*dpr,cv.width*.92/span);
   const tw=u*span;let x=(cv.width-tw)/2;
   L=[];for(let i=0;i<nl;i++){L.push({x,w:u,c:laneColor(i)});x+=u}
-  judgeY=cv.height-(KH+(TOUCH&&land?18:60))*dpr;
+  judgeY=cv.height-(KH+(TOUCH&&land?18:60)+(TOUCH?safeB():0))*dpr;
   G3={hy:cv.height*(land?0:.08),bw:tw,tw:tw*(land?.24:.17)};
 }
 addEventListener('resize',resize);resize();
