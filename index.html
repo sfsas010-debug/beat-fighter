@@ -480,8 +480,8 @@ addEventListener('keydown',e=>{
 });
 /* touch / mouse: tap the lanes (lower 60% of the screen); sliding a finger moves to the next lane */
 const ptr=new Map();
-const laneAt=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*dpr,y=(e.clientY-r.top)*dpr;if(y<cv.height*.4)return -1;
-  if(S.view==='3d'&&y<judgeY){const k=Math.min(1,(judgeY-y)/(judgeY-G3.hy)),w=G3.bw+(G3.tw-G3.bw)*k,u=(x-(cv.width-w)/2)/w;return Math.max(0,Math.min(NL()-1,Math.floor(u*NL())))}if(x<L[0].x)return 0;for(let i=0;i<L.length;i++)if(x<L[i].x+L[i].w)return i;return L.length-1};
+const laneAt=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;if(y<cv.height*.4)return -1;
+  if(S.view==='3d'&&y<judgeY-40*dpr){const k=Math.min(1,(judgeY-y)/(judgeY-G3.hy)),w=G3.bw+(G3.tw-G3.bw)*k,u=(x-(cv.width-w)/2)/w;return Math.max(0,Math.min(NL()-1,Math.floor(u*NL())))}if(x<L[0].x)return 0;for(let i=0;i<L.length;i++)if(x<L[i].x+L[i].w)return i;return L.length-1};
 cv.addEventListener('pointerdown',e=>{if(S.state!=='play'&&S.state!=='rec')return;const l=laneAt(e);if(l<0)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}ptr.set(e.pointerId,l);press(l)});
 cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId),l=laneAt(e);if(l>=0&&l!==o){release(o);ptr.set(e.pointerId,l);press(l)}});
 const pend_=e=>{if(!ptr.has(e.pointerId))return;const l=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(S.state==='play'||S.state==='rec')release(l)};
@@ -498,12 +498,12 @@ addEventListener('blur',()=>{if(S.state==='play'||S.state==='rec')S.down.forEach
 const sbp=document.createElement('div');sbp.style.cssText='position:fixed;bottom:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';document.body.append(sbp);
 const safeB=()=>parseFloat(getComputedStyle(sbp).paddingBottom)||0;
 function resize(){
-  dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
+  dpr=Math.min(devicePixelRatio||1,2);const cr=cv.getBoundingClientRect();cv.width=Math.round((cr.width||innerWidth)*dpr);cv.height=Math.round((cr.height||innerHeight)*dpr);
   document.documentElement.style.setProperty('--s',Math.max(innerWidth/640,innerHeight/360));
   const nl=NL(),span=nl,land=cv.width>cv.height*1.15,gut=Math.max(30*dpr,cv.width*.06),td=S.view==='3d';
-  KH=TOUCH?(land?46:(td?110:130)):58;
+  KH=TOUCH?(land?34:(td?110:130)):58;
   let u;
-  if(td)u=(TOUCH?Math.min(cv.width-2*gut,land?cv.width*.66:cv.width):Math.min(nl*170*dpr,cv.width*.62))/span;
+  if(td)u=(TOUCH?Math.min(cv.width-2*gut,land?cv.width*.56:cv.width):Math.min(nl*170*dpr,cv.width*.62))/span;
   else u=TOUCH?Math.min(150*dpr,(cv.width-2*gut)/span):Math.min(84*dpr,cv.width*.92/span);
   const tw=u*span;let x=(cv.width-tw)/2;
   L=[];for(let i=0;i<nl;i++){L.push({x,w:u,c:laneColor(i)});x+=u}
@@ -511,6 +511,11 @@ function resize(){
   G3={hy:cv.height*(land?0:.08),bw:tw,tw:tw*(land?.24:.17)};
 }
 addEventListener('resize',resize);resize();
+// iOS can report the old size right after rotating: resize again a moment later, and whenever the canvas
+// no longer matches its on-screen size (otherwise the picture stretches and taps land on the wrong lane)
+addEventListener('orientationchange',()=>{setTimeout(resize,250);setTimeout(resize,800)});
+window.visualViewport&&visualViewport.addEventListener('resize',resize);
+const sized=()=>Math.abs(cv.width-cv.clientWidth*dpr)<2&&Math.abs(cv.height-cv.clientHeight*dpr)<2;
 
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h);cx.fill()}
 const JC={P:['PERFECT','#ffe14d'],G:['GREAT','#22e4ff'],D:['GOOD','#7dff9a'],B:['BAD','#ff9b4d'],M:['MISS','#ff2e88']};
@@ -518,6 +523,7 @@ const JC={P:['PERFECT','#ffe14d'],G:['GREAT','#22e4ff'],D:['GOOD','#7dff9a'],B:[
 const adh=$('#adhint');
 function draw(){
   requestAnimationFrame(draw);
+  if(!sized())resize();
   const Wd=cv.width,H=cv.height;cx.clearRect(0,0,Wd,H);
   if(S.state==='setup'){drawIdle();return}
   const t=now();if(S.state==='play')tick(t);
