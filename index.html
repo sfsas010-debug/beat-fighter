@@ -294,9 +294,11 @@ function gen(id,bpm,first,dur,dk,nl){
         continue;
       }
     }
+    // chord (2 at once): always one in the left half and one in the right half, one per thumb
     const k=r()<c.ch?2:1;
     for(let j=0;j<k;j++){
-      let l,tr=0;do{l=lo+Math.floor(r()*(nl-lo));tr++}while((l===last||busy[l]>t)&&tr<12);
+      const a0=k===2?(j?h:0):lo,a1=k===2?(j?nl:h):nl;
+      let l,tr=0;do{l=a0+Math.floor(r()*(a1-a0));tr++}while((l===last||busy[l]>t)&&tr<12);
       if(busy[l]>t)continue;
       if(pos===0&&r()<c.ln){const e=t+beat*(1+Math.floor(r()*2));out.push({t,l,e});busy[l]=e+dt}
       else{out.push({t,l});busy[l]=t+c.gap}
